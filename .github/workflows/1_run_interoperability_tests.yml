@@ -6,6 +6,7 @@ on:
       publishers:
         description: Publishers to use
         type: string
+<<<<<<< HEAD
         default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds"]'
       subscribers:
         description: Subscribers to use
@@ -21,6 +22,13 @@ on:
         type: choice
         default: '[1, 2]'
         options: ['[1]', '[2]', '[1, 2]']
+=======
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone"]'
+      subscribers:
+        description: Subscribers to use
+        type: string
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone"]'
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
 jobs:
   generate_timestamp:
     runs-on: ubuntu-latest
@@ -28,7 +36,11 @@ jobs:
     - name: Generate timestamp file
       run: date '+%Y-%m-%d-%H_%M_%S' > timestamp
     - name: Upload timestamp file
+<<<<<<< HEAD
       uses: actions/upload-artifact@v7
+=======
+      uses: actions/upload-artifact@v4
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
       with:
         name: timestamp
         path: |
@@ -44,12 +56,21 @@ jobs:
 
     steps:
     - name: Checkout sources
+<<<<<<< HEAD
       uses: actions/checkout@v7
     - uses: actions/setup-python@v6
       with:
         python-version: '3.11'
     - name: Download shape_main executables
       uses: robinraju/release-downloader@v1.13
+=======
+      uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11.4'
+    - name: Download shape_main executables
+      uses: robinraju/release-downloader@v1.10
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
       with:
         latest: true
         fileName: "*"
@@ -58,14 +79,18 @@ jobs:
       run: unzip 'zipped_executables/*.zip' -d executables
     - name: Install Python requirements
       run: pip install --requirement requirements.txt
+<<<<<<< HEAD
     - name: Install libxerces-c3.2
       run: |
         sudo apt-get update
         sudo apt-get install --yes libxerces-c3.2
+=======
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
     - name: Run Interoperability script
       timeout-minutes: 120
       continue-on-error: true
       run: |
+<<<<<<< HEAD
         publisher_exe=$(ls executables/${{ matrix.publisher }}*test_main_linux)
         subscriber_exe=$(ls executables/${{ matrix.subscriber }}*test_main_linux)
         pub_name=$(basename $publisher_exe)
@@ -79,11 +104,27 @@ jobs:
         # Check if subscriber executable exists
         if [[ -z "$subscriber_exe" ]]; then
           echo "ERROR: Subscriber executable not found: executables/${{ matrix.subscriber }}*test_main_linux"
+=======
+        publisher_exe=executables/${{ matrix.publisher }}*shape_main_linux
+        subscriber_exe=executables/${{ matrix.subscriber }}*shape_main_linux
+        output_file=junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+        typeid_output_file=junit_typeid_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+        extra_args=""
+        # Check if publisher executable exists
+        if ! ls $publisher_exe 1> /dev/null 2>&1; then
+          echo "ERROR: Publisher executable not found: $publisher_exe"
+          exit 1
+        fi
+        # Check if subscriber executable exists
+        if ! ls $subscriber_exe 1> /dev/null 2>&1; then
+          echo "ERROR: Subscriber executable not found: $subscriber_exe"
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
           exit 1
         fi
         if [[ "${subscriber_exe,,}" == *opendds* && "${publisher_exe,,}" == *connext_dds* ]]; then
           extra_args="--periodic-announcement 5000"
         fi
+<<<<<<< HEAD
         xcdr1_enabled=${{ contains(fromJSON(inputs.xcdr_version), 1) }}
         xcdr2_enabled=${{ contains(fromJSON(inputs.xcdr_version), 2) }}
         to1_enabled=${{ contains(fromJSON(inputs.type_object_version), 1) }}
@@ -148,6 +189,23 @@ jobs:
         name: junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}
         path: |
           ./*-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+=======
+        # Run normal interoperability tests
+        python3 interoperability_report.py --publisher $publisher_exe --subscriber $subscriber_exe --output-name $output_file $extra_args
+        # Run TypeId tests
+        python3 interoperability_report.py --publisher $publisher_exe --subscriber $subscriber_exe --output-name $typeid_output_file --enable-typeid-tests
+    - name: Download timestamp
+      uses: actions/download-artifact@v4
+      with:
+        name: timestamp
+    - name: Upload report
+      uses: actions/upload-artifact@v4
+      with:
+        name: junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}
+        path: |
+          ./junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+          ./junit_typeid_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
           ./timestamp
 
   generate_report:
@@ -155,6 +213,7 @@ jobs:
     needs: run_tests
     steps:
       - name: Checkout
+<<<<<<< HEAD
         uses: actions/checkout@v7
       - name: Download artifacts
         uses: actions/download-artifact@v8
@@ -188,10 +247,46 @@ jobs:
           done
       - name: Download timestamp
         uses: actions/download-artifact@v8
+=======
+        uses: actions/checkout@v4
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: junit_report-*
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.4'
+      - name: Install Python requirements
+        run: pip install --requirement requirements.txt
+      - name: Merge normal test reports
+        run: junitparser merge junit_report-*.xml junit_interoperability_report.xml
+      - name: Merge TypeId test reports
+        run: junitparser merge junit_typeid_report-*.xml junit_typeid_interoperability_report.xml
+      - name: Generate xlsx report (normal)
+        run: python3 generate_xlsx_report.py --input junit_interoperability_report.xml --output interoperability_report.xlsx
+      - name: Generate xlsx report (TypeId)
+        run: python3 generate_xlsx_report.py --input junit_typeid_interoperability_report.xml --output typeid_interoperability_report.xlsx
+      - name: Generate HTML report (normal)
+        uses: AutoModality/action-xunit-viewer@v1
+        with:
+          results: ./junit_interoperability_report.xml
+          output: ./interoperability_report.html
+          fail: false
+      - name: Generate HTML report (TypeId)
+        uses: AutoModality/action-xunit-viewer@v1
+        with:
+          results: ./junit_typeid_interoperability_report.xml
+          output: ./typeid_interoperability_report.html
+          fail: false
+      - name: Download timestamp
+        uses: actions/download-artifact@v4
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
         with:
           name: timestamp
       - name: Attach the report
         if: always()
+<<<<<<< HEAD
         uses: actions/upload-artifact@v7
         with:
           name: complete_xtypes_interoperability_report
@@ -208,4 +303,16 @@ jobs:
             ./xtypes_interoperability_report_xcdr2_to2.html
             ./junit_xtypes_interoperability_report_xcdr2_to2.xml
             ./xtypes_interoperability_report_xcdr2_to2.xlsx
+=======
+        uses: actions/upload-artifact@v4
+        with:
+          name: interoperability_report_complete
+          path: |
+            ./interoperability_report.html
+            ./junit_interoperability_report.xml
+            ./interoperability_report.xlsx
+            ./typeid_interoperability_report.html
+            ./junit_typeid_interoperability_report.xml
+            ./typeid_interoperability_report.xlsx
+>>>>>>> fc96cec (Add workflow for running interoperability tests)
             ./timestamp
