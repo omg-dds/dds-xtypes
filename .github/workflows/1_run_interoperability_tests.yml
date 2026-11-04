@@ -6,11 +6,11 @@ on:
       publishers:
         description: Publishers to use
         type: string
-        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds"]'
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds", "int2dds"]'
       subscribers:
         description: Subscribers to use
         type: string
-        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds"]'
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds", "int2dds"]'
       type_object_version:
         description: TypeObject versions for interoperability and TypeId tests
         type: choice
@@ -92,6 +92,9 @@ jobs:
           xcdr1_enabled=false
         fi
         if [[ "${publisher_exe,,}" == *dust_dds* || "${subscriber_exe,,}" == *dust_dds* ]]; then
+          to1_enabled=false
+        fi
+        if [[ "${publisher_exe,,}" == *int2dds* || "${subscriber_exe,,}" == *int2dds* ]]; then
           to1_enabled=false
         fi
         if [[ "$xcdr1_enabled" == true ]]; then
