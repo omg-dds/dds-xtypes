@@ -1040,6 +1040,8 @@ def main():
                             if not '--type-object-version ' in element and options['type_object_version'] is not None:
                                 parameters[i] += f' --type-object-version {options["type_object_version"]}'
                             if options['periodic_announcement_ms'] > 0 \
+                                    and 'connext' in options['publisher'].lower() \
+                                    and '-P' in element.split() \
                                     and not '--periodic-announcement ' in element:
                                 parameters[i] += f' --periodic-announcement {options["periodic_announcement_ms"]}'
 
