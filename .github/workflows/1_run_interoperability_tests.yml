@@ -100,6 +100,7 @@ jobs:
             output_file=junit_report_xcdr1_to1-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
             echo "=== Running: pub=$pub_name sub=$sub_name XCDR1 TypeObjectV1 ==="
             python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 1 -x 1
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 1 --enable-typeid-tests
           else
             echo "=== Skipping XCDR1/TypeObjectV1 tests ==="
           fi
@@ -108,6 +109,7 @@ jobs:
             output_file=junit_report_xcdr1_to2-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
             echo "=== Running: pub=$pub_name sub=$sub_name XCDR1 TypeObjectV2 ==="
             python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 2 -x 1
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 2 --enable-typeid-tests
           else
             echo "=== Skipping XCDR1/TypeObjectV2 tests ==="
           fi
@@ -120,6 +122,7 @@ jobs:
             output_file=junit_report_xcdr2_to1-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
             echo "=== Running: pub=$pub_name sub=$sub_name XCDR2 TypeObjectV1 ==="
             python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 1 -x 2
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 1 --enable-typeid-tests
           else
             echo "=== Skipping XCDR2/TypeObjectV1 tests ==="
           fi
@@ -128,27 +131,12 @@ jobs:
             output_file=junit_report_xcdr2_to2-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
             echo "=== Running: pub=$pub_name sub=$sub_name XCDR2 TypeObjectV2 ==="
             python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 2 -x 2
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 2 --enable-typeid-tests
           else
             echo "=== Skipping XCDR2/TypeObjectV2 tests ==="
           fi
         else
           echo "=== Skipping XCDR2 tests ==="
-        fi
-        if [[ "$to1_enabled" == true ]]; then
-          # Run TypeId tests (type_object_version 1)
-          output_file=junit_typeid_report_to1-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
-          echo "=== Running TypeId: pub=$pub_name sub=$sub_name TypeObjectV1 ==="
-          python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --enable-typeid-tests --type-object-version 1
-        else
-          echo "=== Skipping TypeId TypeObjectV1 tests ==="
-        fi
-        if [[ "$to2_enabled" == true ]]; then
-          # Run TypeId tests (type_object_version 2)
-          output_file=junit_typeid_report_to2-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
-          echo "=== Running TypeId: pub=$pub_name sub=$sub_name TypeObjectV2 ==="
-          python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --enable-typeid-tests --type-object-version 2
-        else
-          echo "=== Skipping TypeId TypeObjectV2 tests ==="
         fi
     - name: Download timestamp
       uses: actions/download-artifact@v8
@@ -197,7 +185,6 @@ jobs:
               suffix="xcdr${xcdr}_to${to}"
               generate_report "xtypes_interoperability_report_${suffix}" junit_report_${suffix}-*.xml
             done
-            generate_report "xtypes_typeid_interoperability_report_to${to}" junit_typeid_report_to${to}-*.xml
           done
       - name: Download timestamp
         uses: actions/download-artifact@v8
@@ -221,10 +208,4 @@ jobs:
             ./xtypes_interoperability_report_xcdr2_to2.html
             ./junit_xtypes_interoperability_report_xcdr2_to2.xml
             ./xtypes_interoperability_report_xcdr2_to2.xlsx
-            ./xtypes_typeid_interoperability_report_to1.html
-            ./junit_xtypes_typeid_interoperability_report_to1.xml
-            ./xtypes_typeid_interoperability_report_to1.xlsx
-            ./xtypes_typeid_interoperability_report_to2.html
-            ./junit_xtypes_typeid_interoperability_report_to2.xml
-            ./xtypes_typeid_interoperability_report_to2.xlsx
             ./timestamp
