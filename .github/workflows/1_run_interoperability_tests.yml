@@ -6,11 +6,21 @@ on:
       publishers:
         description: Publishers to use
         type: string
-        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone","opendds"]'
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds"]'
       subscribers:
         description: Subscribers to use
         type: string
-        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone","opendds"]'
+        default: '["connext_dds","toc_coredx_dds", "eclipse_cyclone", "opendds", "dust_dds"]'
+      type_object_version:
+        description: TypeObject versions for interoperability and TypeId tests
+        type: choice
+        default: '[1, 2]'
+        options: ['[1]', '[2]', '[1, 2]']
+      xcdr_version:
+        description: XCDR versions for interoperability tests
+        type: choice
+        default: '[1, 2]'
+        options: ['[1]', '[2]', '[1, 2]']
 jobs:
   generate_timestamp:
     runs-on: ubuntu-latest
@@ -18,7 +28,7 @@ jobs:
     - name: Generate timestamp file
       run: date '+%Y-%m-%d-%H_%M_%S' > timestamp
     - name: Upload timestamp file
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: timestamp
         path: |
@@ -34,12 +44,12 @@ jobs:
 
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
+      uses: actions/checkout@v7
+    - uses: actions/setup-python@v6
       with:
-        python-version: '3.11.4'
+        python-version: '3.11'
     - name: Download shape_main executables
-      uses: robinraju/release-downloader@v1.10
+      uses: robinraju/release-downloader@v1.13
       with:
         latest: true
         fileName: "*"
@@ -48,43 +58,96 @@ jobs:
       run: unzip 'zipped_executables/*.zip' -d executables
     - name: Install Python requirements
       run: pip install --requirement requirements.txt
+    - name: Install libxerces-c3.2
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes libxerces-c3.2
     - name: Run Interoperability script
       timeout-minutes: 120
       continue-on-error: true
       run: |
-        publisher_exe=executables/${{ matrix.publisher }}*shape_main_linux
-        subscriber_exe=executables/${{ matrix.subscriber }}*shape_main_linux
-        output_file=junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
-        typeid_output_file=junit_typeid_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+        publisher_exe=$(ls executables/${{ matrix.publisher }}*test_main_linux)
+        subscriber_exe=$(ls executables/${{ matrix.subscriber }}*test_main_linux)
+        pub_name=$(basename $publisher_exe)
+        sub_name=$(basename $subscriber_exe)
         extra_args=""
         # Check if publisher executable exists
-        if ! ls $publisher_exe 1> /dev/null 2>&1; then
-          echo "ERROR: Publisher executable not found: $publisher_exe"
+        if [[ -z "$publisher_exe" ]]; then
+          echo "ERROR: Publisher executable not found: executables/${{ matrix.publisher }}*test_main_linux"
           exit 1
         fi
         # Check if subscriber executable exists
-        if ! ls $subscriber_exe 1> /dev/null 2>&1; then
-          echo "ERROR: Subscriber executable not found: $subscriber_exe"
+        if [[ -z "$subscriber_exe" ]]; then
+          echo "ERROR: Subscriber executable not found: executables/${{ matrix.subscriber }}*test_main_linux"
           exit 1
         fi
         if [[ "${subscriber_exe,,}" == *opendds* && "${publisher_exe,,}" == *connext_dds* ]]; then
           extra_args="--periodic-announcement 5000"
         fi
-        # Run normal interoperability tests
-        python3 interoperability_report.py --publisher $publisher_exe --subscriber $subscriber_exe --output-name $output_file $extra_args
-        # Run TypeId tests
-        python3 interoperability_report.py --publisher $publisher_exe --subscriber $subscriber_exe --output-name $typeid_output_file --enable-typeid-tests
+        xcdr1_enabled=${{ contains(fromJSON(inputs.xcdr_version), 1) }}
+        xcdr2_enabled=${{ contains(fromJSON(inputs.xcdr_version), 2) }}
+        to1_enabled=${{ contains(fromJSON(inputs.type_object_version), 1) }}
+        to2_enabled=${{ contains(fromJSON(inputs.type_object_version), 2) }}
+        if [[ "${publisher_exe,,}" == *opendds* || "${subscriber_exe,,}" == *opendds* ]]; then
+          xcdr1_enabled=false
+        fi
+        if [[ "${publisher_exe,,}" == *dust_dds* || "${subscriber_exe,,}" == *dust_dds* ]]; then
+          to1_enabled=false
+        fi
+        if [[ "$xcdr1_enabled" == true ]]; then
+          if [[ "$to1_enabled" == true ]]; then
+            # Run interoperability tests (xcdr1, type_object_version 1)
+            output_file=junit_report_xcdr1_to1-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+            echo "=== Running: pub=$pub_name sub=$sub_name XCDR1 TypeObjectV1 ==="
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 1 -x 1
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 1 --enable-typeid-tests
+          else
+            echo "=== Skipping XCDR1/TypeObjectV1 tests ==="
+          fi
+          if [[ "$to2_enabled" == true ]]; then
+            # Run interoperability tests (xcdr1, type_object_version 2)
+            output_file=junit_report_xcdr1_to2-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+            echo "=== Running: pub=$pub_name sub=$sub_name XCDR1 TypeObjectV2 ==="
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 2 -x 1
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 2 --enable-typeid-tests
+          else
+            echo "=== Skipping XCDR1/TypeObjectV2 tests ==="
+          fi
+        else
+          echo "=== Skipping XCDR1 tests ==="
+        fi
+        if [[ "$xcdr2_enabled" == true ]]; then
+          if [[ "$to1_enabled" == true ]]; then
+            # Run interoperability tests (xcdr2, type_object_version 1)
+            output_file=junit_report_xcdr2_to1-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+            echo "=== Running: pub=$pub_name sub=$sub_name XCDR2 TypeObjectV1 ==="
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 1 -x 2
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 1 --enable-typeid-tests
+          else
+            echo "=== Skipping XCDR2/TypeObjectV1 tests ==="
+          fi
+          if [[ "$to2_enabled" == true ]]; then
+            # Run interoperability tests (xcdr2, type_object_version 2)
+            output_file=junit_report_xcdr2_to2-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+            echo "=== Running: pub=$pub_name sub=$sub_name XCDR2 TypeObjectV2 ==="
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file $extra_args --type-object-version 2 -x 2
+            python3 interoperability_report.py --pub-exe $publisher_exe --sub-exe $subscriber_exe -o $output_file --type-object-version 2 --enable-typeid-tests
+          else
+            echo "=== Skipping XCDR2/TypeObjectV2 tests ==="
+          fi
+        else
+          echo "=== Skipping XCDR2 tests ==="
+        fi
     - name: Download timestamp
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: timestamp
     - name: Upload report
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}
         path: |
-          ./junit_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
-          ./junit_typeid_report-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
+          ./*-${{ matrix.publisher }}-${{ matrix.subscriber }}.xml
           ./timestamp
 
   generate_report:
@@ -92,51 +155,57 @@ jobs:
     needs: run_tests
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: junit_report-*
           merge-multiple: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
-          python-version: '3.11.4'
+          python-version: '3.11'
       - name: Install Python requirements
         run: pip install --requirement requirements.txt
-      - name: Merge normal test reports
-        run: junitparser merge junit_report-*.xml junit_interoperability_report.xml
-      - name: Merge TypeId test reports
-        run: junitparser merge junit_typeid_report-*.xml junit_typeid_interoperability_report.xml
-      - name: Generate xlsx report (normal)
-        run: python3 generate_xlsx_report.py --input junit_interoperability_report.xml --output interoperability_report.xlsx
-      - name: Generate xlsx report (TypeId)
-        run: python3 generate_xlsx_report.py --input junit_typeid_interoperability_report.xml --output typeid_interoperability_report.xlsx
-      - name: Generate HTML report (normal)
-        uses: AutoModality/action-xunit-viewer@v1
-        with:
-          results: ./junit_interoperability_report.xml
-          output: ./interoperability_report.html
-          fail: false
-      - name: Generate HTML report (TypeId)
-        uses: AutoModality/action-xunit-viewer@v1
-        with:
-          results: ./junit_typeid_interoperability_report.xml
-          output: ./typeid_interoperability_report.html
-          fail: false
+      - name: Merge reports and generate XLSX and HTML
+        run: |
+          shopt -s nullglob
+          generate_report() {
+            local output=$1
+            shift
+            if (( $# == 0 )); then
+              echo "No input reports for $output; skipping."
+              return
+            fi
+            junitparser merge "$@" "junit_${output}.xml"
+            python3 generate_xlsx_report.py --input "junit_${output}.xml" --output "${output}.xlsx"
+            npx xunit-viewer --results="./junit_${output}.xml" --output="./${output}.html"
+          }
+          for to in 1 2; do
+            for xcdr in 1 2; do
+              suffix="xcdr${xcdr}_to${to}"
+              generate_report "xtypes_interoperability_report_${suffix}" junit_report_${suffix}-*.xml
+            done
+          done
       - name: Download timestamp
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: timestamp
       - name: Attach the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: interoperability_report_complete
+          name: complete_xtypes_interoperability_report
           path: |
-            ./interoperability_report.html
-            ./junit_interoperability_report.xml
-            ./interoperability_report.xlsx
-            ./typeid_interoperability_report.html
-            ./junit_typeid_interoperability_report.xml
-            ./typeid_interoperability_report.xlsx
+            ./xtypes_interoperability_report_xcdr1_to1.html
+            ./junit_xtypes_interoperability_report_xcdr1_to1.xml
+            ./xtypes_interoperability_report_xcdr1_to1.xlsx
+            ./xtypes_interoperability_report_xcdr1_to2.html
+            ./junit_xtypes_interoperability_report_xcdr1_to2.xml
+            ./xtypes_interoperability_report_xcdr1_to2.xlsx
+            ./xtypes_interoperability_report_xcdr2_to1.html
+            ./junit_xtypes_interoperability_report_xcdr2_to1.xml
+            ./xtypes_interoperability_report_xcdr2_to1.xlsx
+            ./xtypes_interoperability_report_xcdr2_to2.html
+            ./junit_xtypes_interoperability_report_xcdr2_to2.xml
+            ./xtypes_interoperability_report_xcdr2_to2.xlsx
             ./timestamp
