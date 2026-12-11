@@ -713,7 +713,7 @@ class XlsxReport:
         row_dict = {}
         # for all elements (test results), add the corresponding value to the
         # worksheet
-        for element in value:
+        for element in sorted(value, key=lambda result: result.get_test_name().startswith('typeid ')):
             if element.get_product_name() in column_dict:
                 # if the product has been added before, just set the
                 # process_column to the right column number.
