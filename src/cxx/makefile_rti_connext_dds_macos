@@ -1,8 +1,10 @@
 ######################################################################
-# To compile, type:
-# 	make -f makefile_rti_connext_dds_linux
+# To compile, create the ZIP, and print release notes, type:
+# 	make -f makefile_rti_connext_dds_macos
 # To compile with the Debug option, use:
-#   make -f makefile_rti_connext_dds_linux DEBUG=1
+#   make -f makefile_rti_connext_dds_macos DEBUG=1
+# To rebuild and print a Markdown entry for the GitHub Release notes:
+#   make -f makefile_rti_connext_dds_macos release-notes
 #
 # This makefile assumes that your build environment is already correctly
 # configured. (For example, the correct version of your compiler and
@@ -18,13 +20,17 @@ ifndef NDDSHOME
 $(error NDDSHOME not defined)
 endif
 
+ifndef CONNEXTDDS_ARCH
+$(error CONNEXTDDS_ARCH not defined)
+endif
+
 COMPILER_FLAGS = -m64 -Wno-return-type-c-linkage -std=c++11
 LINKER_FLAGS   = -m64
 
 split_path_name = $(subst /rti_, , $(NDDSHOME))
 
 version_name = $(lastword $(split_path_name))
-common_name = "_test_main_macos"
+common_name = _test_main_macos
 executable_name = $(version_name)$(common_name)
 
 TARGET_ARCH = $(CONNEXTDDS_ARCH)
@@ -58,6 +64,9 @@ INCLUDES = -I. -I$(NDDSHOME)/include -I$(NDDSHOME)/include/ndds
 OBJDIR := objs/$(TARGET_ARCH)
 
 EXEC := $(executable_name)
+SHA256 = shasum -a 256
+
+include connext_release.mk
 
 $(OBJDIR)/$(EXEC) : objs/$(TARGET_ARCH) $(OBJDIR)/test_main.o
 	$(LINKER) $(LINKER_FLAGS) -o $@ $(OBJDIR)/test_main.o $(LIBS)
