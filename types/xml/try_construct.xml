@@ -112,12 +112,12 @@
                 <case><caseDiscriminator value="VAL2" /><member name="x2"   type="int32"/></case>
                 <case><caseDiscriminator value="VAL3" /><member name="x3"   type="int32"/></case>
             </union>
-            <union name="union_disc_enum_2_discard"> <discriminator type="nonBasic" nonBasicTypeName="E2"/>
+            <union name="union_disc_enum_2_discard"> <discriminator type="nonBasic" nonBasicTypeName="E2" tryConstruct="discard"/>
                 <case><caseDiscriminator value="VAL0" /><member name="x0"   type="int32"/></case>
                 <case><caseDiscriminator value="VAL1" /><member name="x1"   type="int32"/></case>
                 <case><caseDiscriminator value="VAL2" /><member name="x2"   type="int32"/></case>
             </union>
-            <union name="union_disc_enum_2_default"> <discriminator type="nonBasic" nonBasicTypeName="E2"/>
+            <union name="union_disc_enum_2_default"> <discriminator type="nonBasic" nonBasicTypeName="E2" tryConstruct="use_default"/>
                 <case><caseDiscriminator value="VAL0" /><member name="x0"   type="int32"/></case>
                 <case><caseDiscriminator value="VAL1" /><member name="x1"   type="int32"/></case>
                 <case><caseDiscriminator value="VAL2" /><member name="x2"   type="int32"/></case>
