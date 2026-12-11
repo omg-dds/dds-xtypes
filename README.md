@@ -49,6 +49,7 @@ Read data for Topic XTYPESTestTopic
    angle: 0.000000
 ....
 ```
+
 ON THE PUBLISHER COMPUTER:
 ```
 dds-xtypes$  ./rti_connext_dds_5.2_linux -pub -domain 0 -type Shape1Extensible
@@ -72,4 +73,10 @@ Writing Topic "XTYPESTestTopic", type "Shape1Extensible", count 2, data:
    shapesize: 30
 ....
 ```
+
+## Release process
+
+See [RELEASE_PROCESS.md](RELEASE_PROCESS.md) for release deadlines, executable
+build records, and the report publication steps. Published releases are listed
+on the [GitHub Releases page](https://github.com/omg-dds/dds-xtypes/releases).
 
