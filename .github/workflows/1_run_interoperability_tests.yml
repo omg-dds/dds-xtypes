@@ -88,9 +88,6 @@ jobs:
         xcdr2_enabled=${{ contains(fromJSON(inputs.xcdr_version), 2) }}
         to1_enabled=${{ contains(fromJSON(inputs.type_object_version), 1) }}
         to2_enabled=${{ contains(fromJSON(inputs.type_object_version), 2) }}
-        if [[ "${publisher_exe,,}" == *opendds* || "${subscriber_exe,,}" == *opendds* ]]; then
-          xcdr1_enabled=false
-        fi
         if [[ "${publisher_exe,,}" == *dust_dds* || "${subscriber_exe,,}" == *dust_dds* ]]; then
           to1_enabled=false
         fi

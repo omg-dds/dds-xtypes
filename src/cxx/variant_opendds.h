@@ -6,6 +6,7 @@
 #include <dds/DCPS/RTPS/RtpsDiscovery.h>
 #include <dds/DCPS/transport/framework/TransportRegistry.h>
 #include <dds/DCPS/transport/rtps_udp/RtpsUdp.h>
+#include <dds/DCPS/transport/rtps_udp/RtpsUdpInst.h>
 #include <dds/DdsDynamicDataC.h>
 #include <dds/DCPS/XTypes/DynamicTypeSupport.h>
 #include <dds/DCPS/XTypes/DynamicDataFactory.h>
@@ -50,12 +51,23 @@ inline void configure_opendds() {
     using namespace OpenDDS::DCPS;
     using namespace OpenDDS::RTPS;
 
+    // Use well-known ports so peers that probe them (e.g. Connext on the same host) find us.
     TheServiceParticipant->config_store()->set(
-        "RTPS_DISCOVERY_RTPS_DISCOVERY_SPDP_PORT_MODE", "system");
+        "RTPS_DISCOVERY_RTPS_DISCOVERY_SPDP_PORT_MODE", "probe");
+    TheServiceParticipant->config_store()->set(
+        "RTPS_DISCOVERY_RTPS_DISCOVERY_SEDP_PORT_MODE", "probe");
+    // Don't reject TypeObjects whose hashes were computed under different rules (e.g. XTypes 1.4).
+    TheServiceParticipant->config_store()->set(
+        "COMMON_DCPS_VALIDATE_TYPE_OBJECTS", "0");
 
     TransportInst_rch inst = TransportRegistry::instance()->get_inst("rtps_transport");
     if (inst.is_nil()) {
         inst = TransportRegistry::instance()->create_inst("rtps_transport", "rtps_udp");
+    }
+    // Advertise only IPv4 locators; Connext rejects participants with more than one multicast address.
+    RcHandle<RtpsUdpInst> rtps_inst = dynamic_rchandle_cast<RtpsUdpInst>(inst);
+    if (!rtps_inst.is_nil()) {
+        rtps_inst->address_family("ipv4");
     }
     TransportConfig_rch config = TransportRegistry::instance()->get_config("rtps_interop_demo");
     if (config.is_nil()) {
@@ -70,6 +82,9 @@ inline void configure_opendds() {
     if (disc.is_nil()) {
         disc = make_rch<RtpsDiscovery>("RtpsDiscovery");
         TheServiceParticipant->add_discovery(static_rchandle_cast<Discovery>(disc));
+        // Encode Duration_t fractions as RTPS requires (OpenDDS defaults to nanoseconds).
+        disc->use_rtps_duration_fraction(true);
+        disc->config()->address_family("ipv4");
     }
     TheServiceParticipant->set_default_discovery(disc->key());
 }
@@ -123,9 +138,29 @@ inline void print_type_objectV1(DDS::DynamicType_ptr dt) {
 inline void print_type_objectV2(DDS::DynamicType_ptr dt) {
 }
 
+inline void print_equivalence_hash(const OpenDDS::XTypes::EquivalenceHash& hash) {
+    for (size_t i = 0; i < sizeof(OpenDDS::XTypes::EquivalenceHash); ++i) {
+        printf("%02x", static_cast<unsigned>(hash[i]));
+    }
+}
+
 inline void print_typeid(DDS::DynamicType_ptr dt, int version) {
-    (void)dt;
-    (void)version;
+    if (!dt) {
+        return;
+    }
+    if (version != 2) {
+        fprintf(stderr, "OpenDDS does not support TypeObject version %d TypeIdentifier output.\n", version);
+        return;
+    }
+
+    DDS::DynamicTypeSupport_var ts = new ::DDS::DynamicTypeSupport(dt);
+    const OpenDDS::XTypes::TypeIdentifier& complete = ts->getCompleteTypeIdentifier();
+    const OpenDDS::XTypes::TypeIdentifier& minimal = ts->getMinimalTypeIdentifier();
+    printf("Complete Type Object V2 - Equivalence Hash: ");
+    print_equivalence_hash(complete.equivalence_hash());
+    printf("\nMinimal Type Object V2 - Equivalence Hash: ");
+    print_equivalence_hash(minimal.equivalence_hash());
+    printf("\n");
 }
 
 inline std::string make_xtypes_path(const char* folder, const char* file, const char* subdir, const char* ext) {
